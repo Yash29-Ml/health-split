@@ -1,53 +1,48 @@
 import streamlit as st
-import pickle
 import numpy as np
-
-def load_models():
-    with open("../backend/model.pkl", "rb") as f:
-        model = pickle.load(f)
-    with open("../backend/scaler.pkl", "rb") as f:
-        scaler = pickle.load(f)
-    return model, scaler
+import pickle
 
 def main():
-    # Load model + scaler
-    model, scaler = load_models()
+    # Load models and scalers
+    charges_model = pickle.load(open("charges_model.pkl", "rb"))
+    risk_model = pickle.load(open("risk_model.pkl", "rb"))
+    scaler_charges = pickle.load(open("scaler_charges.pkl", "rb"))
+    scaler_risk = pickle.load(open("scaler_risk.pkl", "rb"))
 
-    # Streamlit UI
-    st.set_page_config(page_title="Health Risk & Charges Prediction", page_icon="🩺")
-    st.title("🩺 Health Risk & Medical Charges Prediction")
+    st.set_page_config(page_title="Insurance Prediction App", page_icon="💡", layout="centered")
 
-    st.write("Enter patient details to predict medical charges and health risk level.")
+    st.title("💡 Insurance Charges & Risk Prediction")
+    st.write("This app predicts **Insurance Charges** and **Risk Level** based on user details.")
 
-    # Collect user inputs
-    age = st.number_input("Age", min_value=1, max_value=100, value=30)
-    bmi = st.number_input("BMI", min_value=10.0, max_value=50.0, value=22.0)
-    children = st.number_input("Number of Children", min_value=0, max_value=10, value=0)
+    # ---------------- Input Fields ----------------
+    age = st.number_input("Age", min_value=18, max_value=100, step=1)
+    sex = st.selectbox("Sex", ["male", "female"])
+    bmi = st.number_input("BMI", min_value=10.0, max_value=50.0, step=0.1)
+    children = st.number_input("Number of Children", min_value=0, max_value=10, step=1)
     smoker = st.selectbox("Smoker", ["yes", "no"])
     region = st.selectbox("Region", ["southeast", "southwest", "northeast", "northwest"])
 
-    # Encode categorical inputs
-    smoker_val = 1 if smoker == "yes" else 0
+    # ---------------- Encode categorical values ----------------
+    sex = 1 if sex == "male" else 0
+    smoker = 1 if smoker == "yes" else 0
     region_map = {"southeast": 0, "southwest": 1, "northeast": 2, "northwest": 3}
-    region_val = region_map[region]
+    region = region_map[region]
 
-    # Prepare input for model
-    input_data = np.array([[age, bmi, children, smoker_val, region_val]])
-    input_data_scaled = scaler.transform(input_data)
+    features = np.array([[age, sex, bmi, children, smoker, region]])
 
-    # Prediction button
-    if st.button("🔮 Predict"):
-        prediction = model.predict(input_data_scaled)[0]
+    # ---------------- Predictions ----------------
+    if st.button("Predict"):
+        # Charges Prediction
+        features_charges = scaler_charges.transform(features)
+        predicted_charges = charges_model.predict(features_charges)[0]
 
-        # Model must output [charges, risk_score]
-        charges = prediction[0]
-        risk_score = prediction[1]
+        # Risk Prediction
+        features_risk = scaler_risk.transform(features)
+        predicted_risk = risk_model.predict(features_risk)[0]
 
-        # Convert risk → %
-        risk_percent = np.clip(risk_score, 0, 100)
-
-        st.success(f"💰 Estimated Medical Charges: **{charges:,.2f}**")
-        st.warning(f"⚠️ Predicted Health Risk Level: **{risk_percent:.2f}%**")
+        # ---------------- Results ----------------
+        st.success(f"💰 Estimated Insurance Charges: **${predicted_charges:.2f}**")
+        st.info(f"⚠️ Predicted Risk Level: **{predicted_risk}**")
 
 if __name__ == "__main__":
     main()
